@@ -1,0 +1,14 @@
+# Fichier généré par Ansible - ne pas éditer manuellement
+# Rôle : mysql_backup
+[Unit]
+Description=Sauvegarde quotidienne des bases MySQL/MariaDB
+After=mysql.service mariadb.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart={{ mysql_backup_script_path }}
+TimeoutStartSec={{ mysql_backup_timeout }}
+User=root
+StandardOutput=journal
+StandardError=journal

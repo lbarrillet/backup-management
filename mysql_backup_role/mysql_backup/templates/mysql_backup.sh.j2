@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Fichier généré par Ansible - ne pas éditer manuellement
+# Rôle : mysql_backup
+#
+# Sauvegarde chaque base de données MySQL/MariaDB dans un fichier .sql.gz
+# distinct, puis purge les sauvegardes plus anciennes que la rétention
+# configurée.
+
+set -euo pipefail
+umask 077
+
+BACKUP_DIR="{{ mysql_backup_dir }}"
+CNF_FILE="{{ mysql_backup_cnf_path }}"
+RETENTION_DAYS="{{ mysql_backup_retention_days }}"
+TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
+EXCLUDE_DBS=({{ mysql_backup_exclude_databases | map('quote') | join(' ') }})
+
+mkdir -p "${BACKUP_DIR}"
+find "${BACKUP_DIR}" -maxdepth 1 -name "*.sql.gz.part" -type f -print -delete
+
+echo "=== Démarrage de la sauvegarde MySQL - ${TIMESTAMP} ==="
+
+is_excluded() {
+    local db="$1"
+    local excluded
+    for excluded in "${EXCLUDE_DBS[@]}"; do
+        if [[ "${db}" == "${excluded}" ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+mapfile -t DATABASES < <(mysql --defaults-extra-file="${CNF_FILE}" -N -e "SHOW DATABASES;")
+
+if [[ "{% raw %}${#DATABASES[@]}{% endraw %}" -eq 0 ]]; then
+    echo "ERREUR : impossible de récupérer la liste des bases." >&2
+    exit 1
+fi
+
+EXIT_CODE=0
+
+for DB in "${DATABASES[@]}"; do
+    if is_excluded "${DB}"; then
+        echo "Base '${DB}' exclue, ignorée."
+        continue
+    fi
+
+    DUMP_FILE="${BACKUP_DIR}/${DB}_${TIMESTAMP}.sql.gz"
+    TMP_FILE="${DUMP_FILE}.part"
+    echo "Sauvegarde de la base '${DB}' -> ${DUMP_FILE}"
+
+    if mysqldump --defaults-extra-file="${CNF_FILE}" \
+        --single-transaction \
+        --routines \
+        --triggers \
+        --events \
+        "${DB}" | gzip > "${TMP_FILE}"; then
+        if gzip -t "${TMP_FILE}"; then
+          mv "${TMP_FILE}" "${DUMP_FILE}"
+          echo "OK : sauvegarde de '${DB}' terminée."
+        else
+          echo "[$(date)] ERREUR : archive gzip invalide pour ${DB}" >&2
+          rm -f "${TMP_FILE}"
+          EXIT_CODE=1
+        fi
+    else
+        echo "ERREUR lors de la sauvegarde de '${DB}'" >&2
+        rm -f "${TMP_FILE}"
+        EXIT_CODE=1
+    fi
+done
+
+echo "=== Purge des sauvegardes de plus de ${RETENTION_DAYS} jour(s) ==="
+find "${BACKUP_DIR}" -maxdepth 1 -name "*.sql.gz" -type f -mtime "+${RETENTION_DAYS}" -print -delete
+
+echo "=== Fin de la sauvegarde MySQL - $(date +%Y%m%d_%H%M%S) ==="
+exit "${EXIT_CODE}"

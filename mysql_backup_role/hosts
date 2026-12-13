@@ -1,0 +1,9 @@
+[mysql_servers_test]
+
+#Utiliser les dépendances nécéssaires pour éxécuter les commandes ansible
+#source /home/tachyon/venv/ansible-env/bin/activate
+[mysql_servers]
+
+#Utiliser les dépendances nécéssaires pour éxécuter les commandes ansible
+#source /home/tachyon/venv/ansible-debian10/bin/activate
+[mysql_servers_debian10]

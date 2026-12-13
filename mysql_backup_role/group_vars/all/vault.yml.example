@@ -1,0 +1,9 @@
+# Ce fichier NE DOIT PAS être committé en clair.
+# Générez la vraie version chiffrée avec :
+#   ansible-vault create group_vars/all/vault.yml
+# puis collez-y :
+#
+# vault_mysql_backup_password: "VotreMotDePasseSecurise!"
+#
+# Le rôle référence cette variable via defaults/main.yml :
+#   mysql_backup_password: "{{ vault_mysql_backup_password }}"

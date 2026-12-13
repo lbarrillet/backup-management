@@ -1,0 +1,51 @@
+---
+# ---------------------------------------------------------------------------
+# Connexion admin MySQL (utilisée UNIQUEMENT pour créer le user de backup)
+# ---------------------------------------------------------------------------
+# Utilise la connexion root via socket
+mysql_admin_login_user: "root"
+mysql_admin_login_password: ""
+mysql_admin_login_unix_socket: "/var/run/mysqld/mysqld.sock"
+
+# ---------------------------------------------------------------------------
+# User dédié au backup (même user/password pour toutes les bases)
+# ---------------------------------------------------------------------------
+mysql_backup_user: "backup_user"
+# À surcharger via group_vars/host_vars + Ansible Vault. Ne JAMAIS committer
+mysql_backup_password: "{{ vault_mysql_backup_password }}"
+mysql_backup_user_host: "localhost"
+
+# Hôte/port utilisés par le script de dump pour se connecter à MySQL
+mysql_backup_host: "localhost"
+mysql_backup_port: 3306
+
+# ---------------------------------------------------------------------------
+# Sauvegardes
+# ---------------------------------------------------------------------------
+mysql_backup_dir: "/BKP"
+mysql_backup_retention_days: 6
+
+# Bases à ne jamais dumper
+mysql_backup_exclude_databases:
+  - information_schema
+  - performance_schema
+  - sys
+
+# ---------------------------------------------------------------------------
+# Fichiers déployés
+# ---------------------------------------------------------------------------
+mysql_backup_cnf_path: "/etc/mysql/backup.cnf"
+mysql_backup_script_path: "/usr/local/bin/mysql_backup.sh"
+mysql_backup_script_owner: "root"
+mysql_backup_script_group: "root"
+
+# ---------------------------------------------------------------------------
+# systemd
+# ---------------------------------------------------------------------------
+mysql_backup_service_name: "mysql-backup"
+mysql_backup_hour: "02"
+mysql_backup_minute: "00"
+# Décale aléatoirement le lancement (en secondes) pour éviter un pic de
+# charge si le rôle est appliqué sur plusieurs serveurs.
+mysql_backup_randomized_delay_sec: 300
+mysql_backup_timeout: "8h"

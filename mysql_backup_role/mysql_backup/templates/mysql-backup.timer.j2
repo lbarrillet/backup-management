@@ -1,0 +1,15 @@
+# Fichier généré par Ansible - ne pas éditer manuellement
+# Rôle : mysql_backup
+[Unit]
+Description=Déclenche la sauvegarde MySQL tous les jours à {{ mysql_backup_hour }}:{{ mysql_backup_minute }}
+
+[Timer]
+OnCalendar=*-*-* {{ mysql_backup_hour }}:{{ mysql_backup_minute }}:00
+# Si la machine était éteinte à l'heure prévue, le backup se relance au
+# redémarrage.
+Persistent=true
+# Évite un pic de charge simultané si le rôle est déployé sur plusieurs hôtes.
+RandomizedDelaySec={{ mysql_backup_randomized_delay_sec }}
+
+[Install]
+WantedBy=timers.target

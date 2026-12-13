@@ -1,0 +1,19 @@
+---
+# Droits minimum nécessaires pour un dump complet (mysqldump) :
+#   SELECT, LOCK TABLES : lire les données et locker en cohérence
+#   SHOW VIEW           : dumper les vues
+#   EVENT, TRIGGER       : dumper events et triggers
+#   RELOAD, PROCESS       : nécessaires pour --single-transaction propre
+#                        
+# Volontairement PAS de GRANT ALL.
+
+- name: "Créer le user MySQL de backup avec les droits nécessaires"
+  community.mysql.mysql_user:
+    name: "{{ mysql_backup_user }}"
+    password: "{{ mysql_backup_password }}"
+    host: "{{ mysql_backup_user_host }}"
+    priv: "*.*:SELECT,LOCK TABLES,SHOW VIEW,EVENT,TRIGGER"
+    state: present
+    login_user: "{{ mysql_admin_login_user }}"
+    login_password: "{{ mysql_admin_login_password | default(omit) }}"
+    login_unix_socket: "{{ mysql_admin_login_unix_socket | default(omit) }}"

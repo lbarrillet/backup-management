@@ -1,0 +1,18 @@
+---
+# Usage :
+#   cp exemple_mysql_backup.yml mysql_backup.yml
+#   ansible-playbook -i hosts exemple_mysql_backup.yml --ask-vault-pass --extra-var hosts=mysql_servers --check --diff
+#   ansible-playbook -i hosts exemple_mysql_backup.yml --ask-vault-pass --extra-var hosts=mysql_servers
+#   ansible-playbook -i hosts exemple_mysql_backup.yml --ask-vault-pass --tags user --extra-var hosts=mysql_servers
+#   ansible-playbook -i hosts exemple_mysql_backup.yml --ask-vault-pass --tags systemd --extra-var hosts=mysql_servers
+#   priorité variable : exemple_mysql_backup.yml > default/main.yml
+
+
+- hosts: "{{hosts}}"
+  become: true
+  roles:
+    - role: mysql_backup
+      vars:
+        mysql_backup_retention_days: 4
+        mysql_backup_hour: "2"
+        mysql_backup_minute: "00"

@@ -1,0 +1,24 @@
+---
+- name: "Créer le répertoire de sauvegarde"
+  ansible.builtin.file:
+    path: "{{ mysql_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: "Déployer le fichier de credentials MySQL (mode 0600)"
+  ansible.builtin.template:
+    src: backup.cnf.j2
+    dest: "{{ mysql_backup_cnf_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: "Déployer le script de dump MySQL"
+  ansible.builtin.template:
+    src: mysql_backup.sh.j2
+    dest: "{{ mysql_backup_script_path }}"
+    owner: "{{ mysql_backup_script_owner }}"
+    group: "{{ mysql_backup_script_group }}"
+    mode: "0750"
