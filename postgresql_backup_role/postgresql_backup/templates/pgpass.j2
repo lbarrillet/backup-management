@@ -1,0 +1,6 @@
+# Fichier généré par Ansible - ne pas éditer manuellement
+# Rôle : postgresql_backup
+# Format : hostname:port:database:username:password
+# "*" sur database permet au user de backup de se connecter à toutes les
+# bases sans avoir une ligne par base.
+{{ postgresql_backup_host }}:{{ postgresql_backup_port }}:*:{{ postgresql_backup_user }}:{{ postgresql_backup_password }}

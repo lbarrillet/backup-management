@@ -1,0 +1,93 @@
+---
+# Droits minimum nécessaires pour un dump complet (pg_dump) sur toutes les
+# bases, sans donner SUPERUSER :
+#   LOGIN                 : le user doit pouvoir se connecter
+#   pg_read_all_data       : rôle prédéfini PostgreSQL (>= 14) qui donne un
+#                    
+# Sur PostgreSQL < 14, pg_read_all_data n'existe pas encore. On accorde donc CONNECT + SELECT
+# explicitement sur chaque base existante (schéma public).
+
+
+- name: "Créer le user PostgreSQL de backup"
+  become_user: "{{ postgresql_admin_login_user }}"
+  community.postgresql.postgresql_user:
+    name: "{{ postgresql_backup_user }}"
+    password: "{{ postgresql_backup_password }}"
+    role_attr_flags: "LOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE"
+    state: present
+    login_user: "{{ postgresql_admin_login_user }}"
+    login_password: "{{ postgresql_admin_login_password | default(omit) }}"
+    login_unix_socket: "{{ postgresql_admin_login_unix_socket | default(omit) }}"
+    login_port: "{{ postgresql_admin_login_port }}"
+
+#- name: "Récupérer la version de PostgreSQL"
+#  become_user: "{{ postgresql_admin_login_user }}"
+#  community.postgresql.postgresql_query:
+#    login_db: postgres
+#    login_user: "{{ postgresql_admin_login_user }}"
+#    login_password: "{{ postgresql_admin_login_password | default(omit) }}"
+#    login_unix_socket: "{{ postgresql_admin_login_unix_socket | default(omit) }}"
+#    login_port: "{{ postgresql_admin_login_port }}"
+#    query: "SHOW server_version_num;"
+#  register: postgresql_backup_pg_version_query
+
+- name: "Récupérer la version de PostgreSQL"
+  become_user: "{{ postgresql_admin_login_user }}"
+  community.postgresql.postgresql_query:
+    login_db: postgres
+    login_user: "{{ postgresql_admin_login_user }}"
+    login_password: "{{ postgresql_admin_login_password | default(omit) }}"
+    login_unix_socket: "{{ postgresql_admin_login_unix_socket | default(omit) }}"
+    login_port: "{{ postgresql_admin_login_port }}"
+    query: "SHOW server_version_num;"
+  register: postgresql_backup_pg_version_query
+  changed_when: false
+  tags: always
+
+- name: "Dumps en tant que postgres si PostgreSQL < 14"
+  ansible.builtin.set_fact:
+    postgresql_backup_dump_as_postgres: "{{ (postgresql_backup_pg_version_query.query_result[0].server_version_num | int) < 140000 }}"
+  tags: always
+
+- name: "Accorder pg_read_all_data au user de backup (PostgreSQL >= 14)"
+  become_user: "{{ postgresql_admin_login_user }}"
+  community.postgresql.postgresql_membership:
+    group: "{{ postgresql_backup_read_role }}"
+    target_role: "{{ postgresql_backup_user }}"
+    state: present
+    login_user: "{{ postgresql_admin_login_user }}"
+    login_password: "{{ postgresql_admin_login_password | default(omit) }}"
+    login_unix_socket: "{{ postgresql_admin_login_unix_socket | default(omit) }}"
+    login_port: "{{ postgresql_admin_login_port }}"
+  when: (postgresql_backup_pg_version_query.query_result[0].server_version_num | int) >= 140000
+
+#- name: "Lister les bases existantes (PostgreSQL < 14 uniquement)"
+#  become_user: "{{ postgresql_admin_login_user }}"
+#  community.postgresql.postgresql_query:
+#    login_db: postgres
+#    login_user: "{{ postgresql_admin_login_user }}"
+#    login_password: "{{ postgresql_admin_login_password | default(omit) }}"
+#    login_unix_socket: "{{ postgresql_admin_login_unix_socket | default(omit) }}"
+#    login_port: "{{ postgresql_admin_login_port }}"
+#    query: "SELECT datname FROM pg_database WHERE datistemplate = false;"
+#  register: postgresql_backup_db_list
+#  when: (postgresql_backup_pg_version_query.query_result[0].server_version_num | int) < 140000
+
+## Sur PostgreSQL < 14, les droits SELECT sont stockés par base : il faut se
+## connecter à chacune pour les accorder (aucune commande "globale" possible
+## avant la 14
+#- name: "Accorder CONNECT + SELECT sur chaque base (PostgreSQL < 14)"
+#  become_user: "{{ postgresql_admin_login_user }}"
+#  community.postgresql.postgresql_query:
+#    login_db: "{{ item }}"
+#    login_user: "{{ postgresql_admin_login_user }}"
+#    login_password: "{{ postgresql_admin_login_password | default(omit) }}"
+#    login_unix_socket: "{{ postgresql_admin_login_unix_socket | default(omit) }}"
+#    login_port: "{{ postgresql_admin_login_port }}"
+#    query: >-
+#      GRANT CONNECT ON DATABASE "{{ item }}" TO {{ postgresql_backup_user }};
+#      GRANT USAGE ON SCHEMA public TO {{ postgresql_backup_user }};
+#      GRANT SELECT ON ALL TABLES IN SCHEMA public TO {{ postgresql_backup_user }};
+#      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO {{ postgresql_backup_user }};
+#  loop: "{{ postgresql_backup_db_list.query_result | default([]) | map(attribute='datname') | list }}"
+#  when: (postgresql_backup_pg_version_query.query_result[0].server_version_num | int) < 140000 and item not in postgresql_backup_exclude_databases

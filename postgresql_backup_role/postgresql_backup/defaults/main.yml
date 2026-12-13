@@ -1,0 +1,60 @@
+---
+# ---------------------------------------------------------------------------
+# Connexion admin PostgreSQL (utilisée UNIQUEMENT pour créer le user de
+# backup et lui accorder les droits de lecture)
+# ---------------------------------------------------------------------------
+postgresql_admin_login_user: "postgres"
+postgresql_admin_login_password: ""
+postgresql_admin_login_unix_socket: "/var/run/postgresql"
+postgresql_admin_login_port: 5432
+
+# ---------------------------------------------------------------------------
+# User dédié au backup (même user/password pour toutes les bases)
+# ---------------------------------------------------------------------------
+postgresql_backup_user: "backup_user"
+# À surcharger via group_vars/host_vars + Ansible Vault. Ne JAMAIS committer
+postgresql_backup_password: "{{ vault_postgresql_backup_password }}"
+
+# ---------------------------------------------------------------------------
+# Rôle prédéfini accordé au user de backup pour lire toutes les bases sans
+# lui donner SUPERUSER (nécessite PostgreSQL >= 14).
+# ---------------------------------------------------------------------------
+postgresql_backup_read_role: "pg_read_all_data"
+
+# Hôte/port utilisés par le script de dump pour se connecter à PostgreSQL
+postgresql_backup_host: "localhost"
+postgresql_backup_port: 5432
+
+# ---------------------------------------------------------------------------
+# Sauvegardes
+# ---------------------------------------------------------------------------
+postgresql_backup_dir: "/BKP"
+postgresql_backup_retention_days: 4
+
+# Bases à ne jamais dumper
+postgresql_backup_exclude_databases:
+  - template0
+  - template1
+
+# Inclure un dump des objets "globaux" (rôles, tablespaces) via
+# `pg_dumpall --globals-only`, non couverts par un dump base par base.
+postgresql_backup_dump_globals: true
+
+# ---------------------------------------------------------------------------
+# Fichiers déployés
+# ---------------------------------------------------------------------------
+postgresql_backup_pgpass_path: "/etc/postgresql-backup/.pgpass"
+postgresql_backup_script_path: "/usr/local/bin/postgresql_backup.sh"
+postgresql_backup_script_owner: "root"
+postgresql_backup_script_group: "root"
+
+# ---------------------------------------------------------------------------
+# systemd
+# ---------------------------------------------------------------------------
+postgresql_backup_service_name: "postgresql-backup"
+postgresql_backup_hour: "02"
+postgresql_backup_minute: "00"
+# Décale aléatoirement le lancement (en secondes) pour éviter un pic de
+# charge si le rôle est appliqué sur plusieurs serveurs.
+postgresql_backup_randomized_delay_sec: 300
+postgresql_backup_timeout: "8h"

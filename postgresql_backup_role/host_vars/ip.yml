@@ -1,0 +1,2 @@
+postgresql_admin_login_port: 45432
+postgresql_backup_port: 45432

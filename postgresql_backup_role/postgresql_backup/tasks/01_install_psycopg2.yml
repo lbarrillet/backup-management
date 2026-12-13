@@ -1,0 +1,24 @@
+---
+# psycopg2 est requis par les modules community.postgresql.* (utilisés à
+# l'étape suivante pour créer le user de façon idempotente).
+
+- name: "Installer psycopg2 (Debian/Ubuntu)"
+  ansible.builtin.apt:
+    name: python3-psycopg2
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: ansible_facts['os_family'] == "Debian"
+
+#- name: "Installer psycopg2 (RedHat/Rocky/Alma)"
+#  ansible.builtin.dnf:
+#    name: python3-psycopg2
+#    state: present
+#  when: ansible_facts['os_family'] == "RedHat"
+
+
+- name: Installer psycopg2
+  ansible.builtin.package:
+    name: python-psycopg2
+    state: present
+  when: ansible_facts['os_family'] == "RedHat"

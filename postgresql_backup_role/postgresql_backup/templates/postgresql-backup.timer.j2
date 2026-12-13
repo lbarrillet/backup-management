@@ -1,0 +1,15 @@
+# Fichier généré par Ansible - ne pas éditer manuellement
+# Rôle : postgresql_backup
+[Unit]
+Description=Déclenche la sauvegarde PostgreSQL tous les jours à {{ postgresql_backup_hour }}:{{ postgresql_backup_minute }}
+
+[Timer]
+OnCalendar=*-*-* {{ postgresql_backup_hour }}:{{ postgresql_backup_minute }}:00
+# Si la machine était éteinte à l'heure prévue, le backup se relance au
+# redémarrage.
+Persistent=true
+# Évite un pic de charge simultané si le rôle est déployé sur plusieurs hôtes.
+RandomizedDelaySec={{ postgresql_backup_randomized_delay_sec }}
+
+[Install]
+WantedBy=timers.target

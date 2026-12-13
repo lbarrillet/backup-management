@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Fichier généré par Ansible - ne pas éditer manuellement
+# Rôle : postgresql_backup
+#
+# Sauvegarde chaque base de données PostgreSQL dans un fichier .sql.gz
+# distinct, sauvegarde également les objets globaux (rôles, tablespaces),
+# puis purge les sauvegardes plus anciennes que la rétention configurée.
+
+set -euo pipefail
+umask 077
+
+BACKUP_DIR="{{ postgresql_backup_dir }}"
+RETENTION_DAYS="{{ postgresql_backup_retention_days }}"
+TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
+EXCLUDE_DBS=({{ postgresql_backup_exclude_databases | map('quote') | join(' ') }})
+DUMP_GLOBALS="{{ postgresql_backup_dump_globals | ternary('true', 'false') }}"
+
+{% if postgresql_backup_dump_as_postgres | default(false) | bool %}
+# PostgreSQL < 14 : dump en tant que postgres (authentification peer via le
+# socket Unix, sans mot de passe)
+PGHOST="{{ postgresql_admin_login_unix_socket }}"
+PGPORT="{{ postgresql_admin_login_port }}"
+PGUSER="{{ postgresql_admin_login_user }}"
+cd /
+PSQL=(runuser -u "${PGUSER}" -- psql -w -h "${PGHOST}" -p "${PGPORT}" -U "${PGUSER}")
+PG_DUMP=(runuser -u "${PGUSER}" -- pg_dump -w -h "${PGHOST}" -p "${PGPORT}" -U "${PGUSER}")
+PG_DUMPALL=(runuser -u "${PGUSER}" -- pg_dumpall -w -h "${PGHOST}" -p "${PGPORT}" -U "${PGUSER}")
+{% else %}
+# PostgreSQL >= 14 : user dédié avec pg_read_all_data (modèle actuel)
+export PGPASSFILE="{{ postgresql_backup_pgpass_path }}"
+PGHOST="{{ postgresql_backup_host }}"
+PGPORT="{{ postgresql_backup_port }}"
+PGUSER="{{ postgresql_backup_user }}"
+PSQL=(psql -w -h "${PGHOST}" -p "${PGPORT}" -U "${PGUSER}")
+PG_DUMP=(pg_dump -w -h "${PGHOST}" -p "${PGPORT}" -U "${PGUSER}")
+PG_DUMPALL=(pg_dumpall -w -h "${PGHOST}" -p "${PGPORT}" -U "${PGUSER}")
+{% endif %}
+
+
+
+mkdir -p "${BACKUP_DIR}"
+find "${BACKUP_DIR}" -maxdepth 1 -name "*.sql.gz.part" -type f -print -delete
+
+echo "=== Démarrage de la sauvegarde PostgreSQL - ${TIMESTAMP} ==="
+
+is_excluded() {
+    local db="$1"
+    local excluded
+    for excluded in "${EXCLUDE_DBS[@]}"; do
+        if [[ "${db}" == "${excluded}" ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+mapfile -t DATABASES < <("${PSQL[@]}" -d postgres -Atqc \
+    "SELECT datname FROM pg_database WHERE datistemplate = false;")
+
+if [[ "{% raw %}${#DATABASES[@]}{% endraw %}" -eq 0 ]]; then
+    echo "ERREUR : impossible de récupérer la liste des bases." >&2
+    exit 1
+fi
+
+EXIT_CODE=0
+
+if [[ "${DUMP_GLOBALS}" == "true" ]]; then
+    GLOBALS_FILE="${BACKUP_DIR}/globals_${TIMESTAMP}.sql.gz"
+    echo "Sauvegarde des objets globaux (rôles, tablespaces) -> ${GLOBALS_FILE}"
+
+    if "${PG_DUMPALL[@]}" --globals-only | gzip > "${GLOBALS_FILE}"; then
+        echo "OK : sauvegarde des objets globaux terminée."
+    else
+        echo "ERREUR lors de la sauvegarde des objets globaux" >&2
+        rm -f "${GLOBALS_FILE}"
+        EXIT_CODE=1
+    fi
+fi
+
+for DB in "${DATABASES[@]}"; do
+    if is_excluded "${DB}"; then
+        echo "Base '${DB}' exclue, ignorée."
+        continue
+    fi
+
+    DUMP_FILE="${BACKUP_DIR}/${DB}_${TIMESTAMP}.sql.gz"
+    TMP_FILE="${DUMP_FILE}.part"
+    echo "Sauvegarde de la base '${DB}' -> ${DUMP_FILE}"
+
+    if "${PG_DUMP[@]}" --create --dbname="${DB}" | gzip > "${TMP_FILE}"; then
+        if gzip -t "${TMP_FILE}"; then
+          mv "${TMP_FILE}" "${DUMP_FILE}"
+          echo "OK : sauvegarde de '${DB}' terminée."
+        else
+          echo "[$(date)] ERREUR : archive gzip invalide pour ${DB}" >&2
+          rm -f "${TMP_FILE}"
+          EXIT_CODE=1
+        fi
+    else
+        echo "ERREUR lors de la sauvegarde de '${DB}'" >&2
+        rm -f "${DUMP_FILE}"
+        EXIT_CODE=1
+    fi
+done
+
+echo "=== Purge des sauvegardes de plus de ${RETENTION_DAYS} jour(s) ==="
+find "${BACKUP_DIR}" -maxdepth 1 -name "*.sql.gz" -type f -mtime "+${RETENTION_DAYS}" -print -delete
+
+echo "=== Fin de la sauvegarde PostgreSQL - $(date +%Y%m%d_%H%M%S) ==="
+exit "${EXIT_CODE}"

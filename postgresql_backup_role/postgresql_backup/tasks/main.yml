@@ -1,0 +1,24 @@
+---
+# ===========================================================================
+# Rôle : postgresql_backup
+# Chaque étape est isolée dans son propre fichier de tasks (maintenance
+# facilitée) et taguée pour permettre de rejouer uniquement une étape :
+#   ansible-playbook site.yml --tags user
+#   ansible-playbook site.yml --tags systemd
+# ===========================================================================
+
+- name: "1. Installer psycopg2"
+  ansible.builtin.import_tasks: 01_install_psycopg2.yml
+  tags: [install, psycopg2]
+
+- name: "2. Créer le user PostgreSQL de backup"
+  ansible.builtin.import_tasks: 02_create_user.yml
+  tags: [user, postgresql]
+
+- name: "3. Déployer le script de dump"
+  ansible.builtin.import_tasks: 03_deploy_script.yml
+  tags: [script, backup]
+
+- name: "4. Configurer le service et le timer systemd"
+  ansible.builtin.import_tasks: 04_systemd.yml
+  tags: [systemd, timer]

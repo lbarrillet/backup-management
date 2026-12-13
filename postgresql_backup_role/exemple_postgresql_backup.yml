@@ -1,0 +1,20 @@
+---
+# Usage :
+#   cp exemple_postgresql_backup.yml postgresql_backup.yml
+#   ansible-playbook -i hosts exemple_postgresql_backup.yml --ask-vault-pass --extra-var hosts=postgresql_servers --check --diff
+#   ansible-playbook -i hosts exemple_postgresql_backup.yml --ask-vault-pass --extra-var hosts=postgresql_servers
+#   ansible-playbook -i hosts exemple_postgresql_backup.yml --ask-vault-pass --tags user --extra-var hosts=postgresql_servers
+#   ansible-playbook -i hosts exemple_postgresql_backup.yml --ask-vault-pass --tags systemd --extra-var hosts=postgresql_servers
+#   priorité variable : exemple_postgresql_backup.yml > default/main.yml
+
+
+- hosts: "{{hosts}}"
+  become: true
+  roles:
+    - role: postgresql_backup
+      vars:
+        #postgresql_backup_retention_days: 4
+        #postgresql_backup_hour: "16"
+        #postgresql_backup_minute: "30"
+        #postgresql_admin_login_port: 45432
+        #postgresql_backup_port: 45432

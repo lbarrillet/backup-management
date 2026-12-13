@@ -1,0 +1,28 @@
+---
+- name: "Déployer le service systemd de backup PostgreSQL"
+  ansible.builtin.template:
+    src: postgresql-backup.service.j2
+    dest: "/etc/systemd/system/{{ postgresql_backup_service_name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Recharger systemd
+
+- name: "Déployer le timer systemd de backup PostgreSQL"
+  ansible.builtin.template:
+    src: postgresql-backup.timer.j2
+    dest: "/etc/systemd/system/{{ postgresql_backup_service_name }}.timer"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Recharger systemd
+
+- name: "Appliquer immédiatement le reload systemd si nécessaire"
+  ansible.builtin.meta: flush_handlers
+
+- name: "Activer et démarrer le timer systemd"
+  ansible.builtin.systemd:
+    name: "{{ postgresql_backup_service_name }}.timer"
+    enabled: true
+    state: started
+    daemon_reload: true
